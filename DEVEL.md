@@ -8,9 +8,8 @@ SPDX-License-Identifier: CC-BY-SA-4.0
 
 ## Testing
 
-Before making a PR, please test your change locally. It is OK to develop outside
-of the live environment, but please be sure to test inside the live environment
-and that a full build completes.
+Before opening a PR, test your change locally in the live environment and
+verify that a full build completes. You can develop outside that environment.
 
 ## Structure
 
@@ -37,46 +36,35 @@ steps
 │   └── patches
 ```
 
-The `seed` directory contains everything required for `script-generator` to be
-run.
+`seed` contains what is needed to run `script-generator`. `steps/manifest`
+defines the bootstrap process, and each package lives in a `package-version`
+directory under `steps/`.
 
-In the `steps` directory, the bootstrap process is defined in `manifest`.
-Each package to be built is named `package-version`.
-Each subsequent build of a package is the nth pass. Scripts are named
-accordingly; eg, the first build would be called `pass1.sh`, the second would be
-`pass2.sh`, etc.
-Scripts run in kaem era should be denoted as such in their filename;
-`pass1.kaem`, for example. Pass numbers do not reset after kaem, ie, you cannot
-have both `pass1.kaem` and `pass1.sh`.
+Number build scripts in order: `pass1.sh`, `pass2.sh`, and so on. Use `.kaem`
+for passes that run under kaem, such as `pass1.kaem`. Keep numbering across
+both extensions: a package can't have both `pass1.kaem` and `pass1.sh`.
 
-In this folder, there are other folders/files. `*.checksums` are
-required for early packages that are build with kaem, others are optional.
+A package directory can contain:
 
-Permissible folders/files:
-
-- `files`: auxiliary files required for the build distributed by live-bootstrap.
+- `files`: auxiliary build files distributed by live-bootstrap.
 - `mk`: makefiles.
-- `patches`: patches for the source.
-- `simple-patches`: patches for the source that use the before/after convention of simple-patch.c
-- `*.checksums`: files containing the checksums for the resulting binaries and
-libraries that are compiled and installed.
-  - Otherwise, the package's checksum is in SHA256SUMS.pkgs.
-- compilation script(s)
+- `patches`: source patches.
+- `simple-patches`: source patches in the before/after format of `simple-patch.c`.
+- `*.checksums`: checksums for installed binaries and libraries. These files
+  are required for early packages built with kaem and optional for others.
+  If there is no `*.checksums` file, see `SHA256SUMS.pkgs`.
+- Build scripts.
 
 ## Conventions
 
 - **Patches:**
-  - all patches are relative to the directory where the tarball is extracted
-    - thus, no patch lines for `a/file.c`, but `coreutils-9.4/file.c`
-  - all patches begin with a patch header
-- **parts.rst:**
-  - all packages are explained in `parts.rst`
-- **General:**
-  - Where possible, all blocks of text should be limited to a length of 80
-    characters.
-  - There is no character limit for code, the reasons for this are two-fold:
-    - Often harms readability.
-    - Often impossible/hard in early bootstrap stages.
+  - Use paths relative to the directory where the tarball is extracted, such
+    as `coreutils-9.4/file.c` rather than `a/file.c`.
+  - Begin each patch with a patch header.
+- **parts.rst:** Document every package in `parts.rst`.
+- **General:** Wrap prose at 80 characters where possible. Code has no line
+  length limit, since enforcing one can hurt readability or be impractical in
+  early bootstrap stages.
 - **Licensing:**
   - Generally, the project is licensed under the GNU GPL v3.0 (or any later
     version).
@@ -104,23 +92,14 @@ The format of a git url must always be `git://<path to repository>~<reference>`.
 Git protocol path, except for GitHub, in which `git://` is automagically
 changed to `https://`.
 
-The URL to HTTP snapshot may be `_` (a single underscore) if no HTTP snapshot
-exists. In this case, the filename is compulsory. The checksum is of the Git
-snapshot, generated with `git archive`. See `mirror.sh` for more detailed rules.
+If no HTTP snapshot exists, use `_` for the snapshot URL and supply a filename.
+The checksum is for the snapshot generated with `git archive`. See `mirror.sh`
+for details.
 
-Some specific helpful things:
-- prefer `.tar.gz`
-- For GitHub, all snapshots are generated with long commit IDs, so use long
-  commit IDs.
+Prefer `.tar.gz`. Use full commit IDs for GitHub snapshots.
 
 ## Running a mirror
 
-There are 3 things you need to run a mirror;
-
-1. A tool to perform the mirroring (e.g. `mirror.sh` in this repository); we
-   encourage diversity in this area.
-2. A server on which to host the mirror; this should have HTTP support, and
-   optionally HTTPS. It is of greatly diminished utility if it does not support
-   plain HTTP.
-3. Automatic updates. This should involve updating the Git repository and
-   updating the mirror as required.
+1. Mirror the files with `mirror.sh` or another tool.
+2. Use a server that supports plain HTTP. HTTPS is optional.
+3. Automatically update the Git repository and refresh the mirror as needed.
