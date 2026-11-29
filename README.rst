@@ -8,34 +8,29 @@
 live-bootstrap
 ==============
 
-An attempt to provide a reproducible, automatic, complete end-to-end
-bootstrap from a minimal number of binary seeds to a supported fully
-functioning operating system.
+live-bootstrap aims to build a usable operating system from as few binary
+seeds as possible through a reproducible, automated process.
 
 How do I use this?
 ------------------
 
 Quick start:
 
-Choose a mirror from https://github.com/fosslinux/live-bootstrap/wiki/Mirrors,
-or create a private/public mirror yourself (see further below). You should
-provide the mirror as ``--mirror`` to ``rootfs.py``.
+Choose a mirror from https://github.com/fosslinux/live-bootstrap/wiki/Mirrors
+or create your own (see Mirrors below). Pass it to ``rootfs.py`` with
+``--mirror``.
 
-See ``./rootfs.py --help`` and follow the instructions given there.
-This uses a variety of userland tools to prepare the bootstrap.
-
-(*Currently, there is no way to perform the bootstrap without external
-preparations! This is a currently unsolved problem.*)
+Run ``./rootfs.py --help`` for instructions. The script uses host tools to
+prepare the bootstrap. Even the manual steps below require external
+preparation.
 
 Without using Python:
 
-0. Choose a mirror as detailed above. (You will input this later, instead of
-   passing it to ``rootfs.py```).
+0. Choose a mirror as above. You'll use it later without ``rootfs.py``.
 1. ``git clone https://github.com/fosslinux/live-bootstrap``
 2. ``git submodule update --init --recursive``
-3. Consider whether you are going to run this in a chroot, in QEMU, or on bare
-   metal. (All of this *can* be automated, but not in a trustable way. See
-   further below.)
+3. Choose a chroot, QEMU, or bare metal. Automating this setup means trusting
+   tools outside the bootstrap.
 
    a. **chroot:** Create a directory where the chroot will reside, run
       ``./download-distfiles.sh``, and copy:
@@ -53,17 +48,16 @@ Without using Python:
       * Generate ``builder-hex0-x86-stage1.img`` from hex0 source:
 
         ``sed 's/[;#].*$//g' builder-hex0/builder-hex0-x86-stage1-hex0 | xxd -r -p``
-      * On the first image, write ``builder-hex0-x86-stage1.img`` to it, followed
-        by ``kernel-bootstrap/builder-hex0-x86-stage2.hex0``, followed by zeros
-        padding the disk to the next sector.
-      * distfiles can be obtained using ``./download-distfiles.sh``.
-      * See the list in part a. For every file within that list, write a line to
-        the disk ``src <size-of-file> <path-to-file>``, followed by the contents
-        of the file.
+      * Write ``builder-hex0-x86-stage1.img`` to the first image, then
+        ``kernel-bootstrap/builder-hex0-x86-stage2.hex0``. Pad to the next
+        sector with zeros.
+      * Get distfiles with ``./download-distfiles.sh``.
+      * For each file listed in part a, write a line to the disk
+        ``src <size-of-file> <path-to-file>``, followed by the file's contents.
 
         * *Only* copy distfiles listed in ``sources`` files for ``build:`` steps
           manifested before ``improve: get_network`` into this disk.
-      * Optionally (if you don't do this, distfiles will be network downloaded):
+      * To use local distfiles instead of downloading them during the bootstrap:
 
         * On the second image, create an MSDOS partition table and one ext3
           partition.
@@ -77,27 +71,21 @@ Without using Python:
 Mirrors
 -------
 
-It has been decided that repackaging distfiles for live-bootstrap is generally
-permissible, particularly from git repositories. We do this primarily because
+You can generally repackage distfiles for live-bootstrap. The bootstrap
+accepts tarballs and raw files, so Git sources need to be packaged first.
+Mirroring also reduces load on source servers.
 
-a. currently live-bootstrap only supports tarballs/raw files as input, not git
-   repositories
-b. to reduce load on servers
+If you use a mirror from https://github.com/fosslinux/live-bootstrap/wiki/Mirrors,
+you may need to trust its operator.
 
-You may choose to use an existing mirror from 
-https://github.com/fosslinux/live-bootstrap/wiki/Mirrors, however you may be
-(to some varied extent) trusting the operator of the mirror.
-
-Alternatively, you can create your own local mirror - one such implementation
-is in ``./mirror.sh``. You can invoke it with
+To create a local mirror, run
 ``./mirror.sh path/to/mirror/dir path/to/mirror/state``.
-You would then pass ``--mirror path/to/mirror/dir`` to rootfs.py.
-(If not using rootfs.py, you need to copy files around manually into distfiles.)
+Pass ``--mirror path/to/mirror/dir`` to ``rootfs.py``. If you don't use
+``rootfs.py``, copy the files into ``distfiles/`` yourself.
 
-Most helpfully to the project, you could create your own public mirror, by
-running ``./mirror.sh`` or writing your own script that does something similar
-on a timer (systemd timer or cron job, for example), where the mirror directory
-is publicly accessible on the Internet (ideally, via HTTP and HTTPS).
+To host a public mirror, run ``./mirror.sh`` or an equivalent script on a
+schedule (for example, with a systemd timer or cron). Serve the mirror directory
+publicly, ideally over HTTP and HTTPS.
 
 Background
 ----------
@@ -105,39 +93,30 @@ Background
 Problem statement
 =================
 
-live-bootstrap's overarching problem statement is;
+How can we build a usable Linux system from human-auditable source code that,
+wherever possible, is also human-written?
 
-> How can a usable Linux system be created with only human-auditable, and
-wherever possible, human-written, source code?
-
-Clarifications:
-
-* "usable" means a modern toolchain, with appropriate utilities, that can be
-  used to expand the amount of software on the system, interactively, or
-  non-interactively.
-* "human-auditable" is discretionary, but is usually fairly strict. See
-  "Specific things to be bootstrapped" below.
+* "Usable" means a modern toolchain and utilities for building more software,
+  whether interactively or not.
+* We judge what counts as "human-auditable" case by case, usually with strict
+  criteria. See "Specific things to be bootstrapped" below.
 
 Why is this difficult?
 ======================
 
-The core of a modern Linux system is primarily written in C and C++. C and C++
-are **self-hosting**, ie, nearly every single C compiler is written in C.
+The core of a modern Linux system is written mostly in C and C++. Compilers
+for these languages are usually written in C or C++, so building them
+normally requires an existing compiler.
 
-Every single version of GCC was written in C. To avoid using an existing
-toolchain, we need some way to be able to compile a GCC version without C. We
-can use a less well-featured compiler, TCC, to do this. And so forth, until we
-get to a fairly primitive C compiler written in assembly, ``cc_x86``.
-
-Going up through this process requires a bunch of other utilities as well; the
-autotools suite, guile and autogen, etc. These also have to be matched
-appropriately to the toolchain available.
+To avoid relying on an existing toolchain, we build an initial GCC with TCC.
+Before that, we bootstrap earlier compilers, including ``cc_x86``, a small C
+compiler written in assembly. Along the way, we build versions of Autotools,
+Guile and AutoGen that work with the toolchain available at each stage.
 
 Why should I care?
 ------------------
 
-That is outside of the scope of this README. Here’s a few things you can
-look at:
+For more on why bootstrapping matters:
 
 -  https://bootstrappable.org
 -  Trusting Trust Attack (as described by Ken Thompson)
@@ -147,37 +126,28 @@ look at:
 Specific things to be bootstrapped
 ----------------------------------
 
-GNU Guix is currently the furthest along project to automate
-bootstrapping. However, there are a number of non-auditable files used
-in many of their packages. Here is a list of file types that we deem
-unsuitable for bootstrapping.
+GNU Guix automates bootstrapping, but many of its packages still use
+non-auditable files. live-bootstrap excludes the following:
 
 1. Binaries (apart from seed hex0, kaem, builder-hex0).
 2. Any pre-generated configure scripts, or Makefile.in’s from autotools.
 3. Pre-generated bison/flex parsers (identifiable through a ``.y``
    file).
-4. Any source code/binaries downloaded within a software’s build system
-   that is outside of our control to verify before use in the build
-   system.
-5. Any non-free software. (Must be FSF-approved license).
+4. Source code or binaries that a build system downloads and that we can't
+   verify before use.
+5. Software without an FSF-approved license.
 
 How does this work?
 -------------------
 
-**For a more in-depth discussion, see parts.rst.**
+See ``parts.rst`` for details on each stage.
 
-Firstly, ``builder-hex0`` is launched. ``builder-hex0`` is a minimal kernel that is
-written in ``hex0``, existing in 3 self-bootstrapping stages.
+The default bootstrap starts with ``builder-hex0``, a minimal kernel written
+in ``hex0`` with three self-bootstrapping stages. It runs ``stage0-posix``
+(see ``seed/stage0-posix``), which builds utilities and the ``M2-Planet``
+C compiler.
 
-This is capable of executing the entirety of ``stage0-posix``, (see
-``seed/stage0-posix``), which produces a variety of useful utilities and a basic
-C language, ``M2-Planet``.
-
-``stage0-posix`` runs a file called ``after.kaem``. This is a shell script that
-builds and runs a small program called ``script-generator``. This program reads
-``steps/manifest`` and converts it into a series of shell scripts that can be
-executed in sequence to complete the bootstrap.
-
-From this point forward, ``steps/manifest`` is effectively self documenting.
-Each package built exists in ``steps/<pkg>``, and the build scripts can be seen
-there.
+``stage0-posix`` runs ``after.kaem``, which starts the build of
+``script-generator``. The generator reads ``steps/manifest`` and turns it into
+shell scripts that run in sequence to complete the bootstrap. Each package's
+build scripts are in ``steps/<pkg>``.
